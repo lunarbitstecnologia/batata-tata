@@ -10,3 +10,5 @@ Acesse https://lunarbitstecnologia.github.io/batata-tata/ ou abra o `index.html`
 - 💻 Notebook: mouse ou setas ← →
 
 As moedinhas, os chapéus e o recorde ficam salvos no navegador.
+
+Gostou? Pague-me um café ☕ — tem QR Code Pix da Lunar Bits dentro do jogo.

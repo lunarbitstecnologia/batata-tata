@@ -59,6 +59,9 @@
   .hat button:disabled { background:#d8c9ae; box-shadow:0 3px 0 #b3a07d; cursor:default; }
   .hat.equipped { border-color:#f5a623; background:#fff3d6; }
   .hint { font-size:13px; color:#8a5a2b; font-weight:600; text-align:center; }
+  .qr { width:min(56vw, 210px); height:auto; border-radius:14px; background:#fff;
+        border:2px solid #f0cf9a; padding:8px; }
+  .coffee-status { font-size:14px; font-weight:700; color:#2e7d32; min-height:1.2em; }
 </style>
 </head>
 <body>
@@ -81,6 +84,7 @@
       <p>Você tem 30 segundos. Junte moedinhas e gaste na loja de chapéus da batata.</p>
       <button id="playBtn">▶ Jogar</button>
       <button class="secondary" id="shopBtn">🎩 Loja de chapéus</button>
+      <button class="secondary" id="coffeeBtn">☕ Pague-me um café</button>
     </div>
 
     <div class="overlay" id="over" hidden>
@@ -88,6 +92,16 @@
       <p id="overText"></p>
       <button id="againBtn">↻ Jogar de novo</button>
       <button class="secondary" id="shopBtn2">🎩 Loja de chapéus</button>
+      <button class="secondary" id="coffeeBtn2">☕ Pague-me um café</button>
+    </div>
+
+    <div class="overlay" id="coffee" hidden>
+      <h2>Gostou? Pague-me um café. ☕</h2>
+      <img class="qr" src="pix-qr.svg" alt="QR Code do Pix da Lunar Bits Tecnologia">
+      <p>Aponte a câmera do app do banco · Pix<br><b>Lunar Bits Tecnologia</b></p>
+      <button id="copyPixBtn">Copiar Pix</button>
+      <span class="coffee-status" id="coffeeStatus" aria-live="polite"></span>
+      <button class="secondary" id="closeCoffeeBtn">Voltar</button>
     </div>
 
     <div class="overlay" id="shop" hidden>
@@ -135,8 +149,8 @@ let keys = {};
 let timeLeft = ROUND, roundCoins = 0, spawnTimer = 0, lastTs = 0, flash = 0;
 
 function show(id){
-  for (const o of ["menu","over","shop"]) $(o).hidden = (o !== id);
-  if (!id) for (const o of ["menu","over","shop"]) $(o).hidden = true;
+  for (const o of ["menu","over","shop","coffee"]) $(o).hidden = (o !== id);
+  if (!id) for (const o of ["menu","over","shop","coffee"]) $(o).hidden = true;
 }
 function startGame(){
   items = []; floats = []; roundCoins = 0; timeLeft = ROUND; spawnTimer = 0.3;
@@ -213,6 +227,20 @@ $("againBtn").onclick = startGame;
 $("shopBtn").onclick = () => openShop("menu");
 $("shopBtn2").onclick = () => openShop("over");
 $("closeShopBtn").onclick = closeShop;
+let coffeeReturn = "menu";
+function openCoffee(from){ coffeeReturn = from; mode = "coffee"; $("coffeeStatus").textContent = ""; show("coffee"); }
+$("coffeeBtn").onclick = () => openCoffee("menu");
+$("coffeeBtn2").onclick = () => openCoffee("over");
+$("closeCoffeeBtn").onclick = () => { mode = coffeeReturn; show(coffeeReturn); };
+const PIX_CODE = "00020126360014br.gov.bcb.pix0114544854960001605204000053039865802BR5921LUNAR BITS TECNOLOGIA6006BRASIL62070503***63041C6C";
+$("copyPixBtn").onclick = async () => {
+  try {
+    await navigator.clipboard.writeText(PIX_CODE);
+    $("coffeeStatus").textContent = "Pix copiado! É só colar no app do banco. ☕";
+  } catch(e) {
+    $("coffeeStatus").textContent = "Não consegui copiar — usa o QR Code aí de cima.";
+  }
+};
 
 // ---- spawning & update ----
 function spawn(){
