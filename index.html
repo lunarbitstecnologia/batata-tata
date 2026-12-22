@@ -156,6 +156,7 @@ let shopReturn = "menu";
 let items = [], floats = [];
 let potato = { x: W/2, targetX: W/2, y: H - 92, shake: 0, invuln: 0 };
 let keys = {};
+let animT = 0;
 let timeLeft = ROUND, roundCoins = 0, spawnTimer = 0, lastTs = 0, flash = 0;
 
 function show(id){
@@ -341,6 +342,7 @@ function collect(it){
   persist(); refreshHud();
 }
 function update(dt){
+  animT += dt;
   // potato movement: keys override pointer target
   const speed = 460;
   if (keys["ArrowLeft"] || keys["a"])  potato.targetX -= speed * dt;
@@ -529,14 +531,17 @@ function drawHat(id, x, y){
 }
 function drawPotato(){
   const shakeX = potato.shake > 0 ? (Math.random() - .5) * 10 : 0;
-  const x = potato.x + shakeX, y = potato.y;
+  const x = potato.x + shakeX, y = potato.y + Math.abs(Math.sin(animT * (mode === "playing" ? 10 : 4))) * -3;
   const blink = potato.invuln > 0 && Math.floor(potato.invuln * 12) % 2 === 0;
   ctx.save();
   if (blink) ctx.globalAlpha = 0.45;
-  // feet
+  // pezinhos: passinhos alternados (mais rapidos jogando / se movendo)
+  const moving = Math.min(1, Math.abs(potato.targetX - potato.x) / 40);
+  const stepSpeed = mode === "playing" ? 10 + moving * 8 : 4;
+  const step = Math.sin(animT * stepSpeed);
   ctx.fillStyle = "#3a2a1a";
-  ctx.beginPath(); ctx.ellipse(x - 18, y + 56, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(x + 18, y + 56, 13, 6, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x - 18 + step * 5, y + 56 - Math.max(0, step) * 7, 13, 6, step * .25, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(x + 18 - step * 5, y + 56 - Math.max(0, -step) * 7, 13, 6, -step * .25, 0, Math.PI * 2); ctx.fill();
   // body
   const body = ctx.createRadialGradient(x - 14, y - 22, 12, x, y, 62);
   body.addColorStop(0, "#f0c078"); body.addColorStop(1, "#d99a4e");
@@ -548,10 +553,18 @@ function drawPotato(){
   for (const [sx, sy, sr] of [[-26,-18,4],[24,-30,3.5],[-30,16,4.5],[28,22,4],[6,38,3.5],[-8,-40,3]]){
     ctx.beginPath(); ctx.ellipse(x + sx, y + sy, sr, sr * .7, .4, 0, Math.PI * 2); ctx.fill();
   }
-  // arms
+  // bracinhos balancando (acenando quando parada, remando quando jogando)
+  const wave = Math.sin(animT * (mode === "playing" ? 11 : 5));
+  const wave2 = Math.sin(animT * (mode === "playing" ? 11 : 5) + Math.PI);
   ctx.strokeStyle = "#3a2a1a"; ctx.lineWidth = 6; ctx.lineCap = "round";
-  ctx.beginPath(); ctx.moveTo(x - 42, y + 8); ctx.quadraticCurveTo(x - 60, y - 2, x - 58, y - 20); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(x + 42, y + 8); ctx.quadraticCurveTo(x + 60, y - 2, x + 58, y - 20); ctx.stroke();
+  const handL = [x - 58, y - 20 + wave * 12], handR = [x + 58, y - 20 + wave2 * 12];
+  ctx.beginPath(); ctx.moveTo(x - 42, y + 8);
+  ctx.quadraticCurveTo(x - 62, y + 2 + wave * 6, handL[0], handL[1]); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(x + 42, y + 8);
+  ctx.quadraticCurveTo(x + 62, y + 2 + wave2 * 6, handR[0], handR[1]); ctx.stroke();
+  ctx.fillStyle = "#3a2a1a";
+  ctx.beginPath(); ctx.arc(handL[0], handL[1], 6.5, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(handR[0], handR[1], 6.5, 0, Math.PI * 2); ctx.fill();
   // face
   ctx.fillStyle = "#2d1c0d";
   ctx.beginPath(); ctx.arc(x - 15, y - 12, 4.5, 0, Math.PI * 2); ctx.fill();
@@ -564,21 +577,92 @@ function drawPotato(){
   ctx.restore();
   if (save.equipped) drawHat(save.equipped, x, y - 46);
 }
-function draw(){
-  ctx.clearRect(0, 0, W, H);
-  // sun + clouds
-  ctx.fillStyle = "#ffe27a";
-  ctx.beginPath(); ctx.arc(W - 58, 58, 30, 0, Math.PI * 2); ctx.fill();
-  ctx.fillStyle = "rgba(255,255,255,.9)";
-  for (const [cx, cy] of [[70,64],[180,42],[320,110]]){
+
+function drawBackground(){
+  // ceu em degrade
+  const sky = ctx.createLinearGradient(0, 0, 0, H);
+  sky.addColorStop(0, "#8fd4ff"); sky.addColorStop(.55, "#cdeffb"); sky.addColorStop(1, "#fff2cf");
+  ctx.fillStyle = sky; ctx.fillRect(0, 0, W, H);
+  // sol com raios girando devagar
+  ctx.save(); ctx.translate(W - 62, 62); ctx.rotate(animT * .12);
+  ctx.fillStyle = "rgba(255,214,64,.5)";
+  for (let i = 0; i < 8; i++){
+    ctx.rotate(Math.PI / 4);
+    ctx.beginPath(); ctx.moveTo(34, -6); ctx.lineTo(52, 0); ctx.lineTo(34, 6); ctx.closePath(); ctx.fill();
+  }
+  ctx.restore();
+  ctx.fillStyle = "#ffe27a"; ctx.strokeStyle = "#f5b921"; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.arc(W - 62, 62, 30, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.fillStyle = "#e8940a";
+  ctx.beginPath(); ctx.arc(W - 72, 58, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.beginPath(); ctx.arc(W - 52, 58, 3, 0, Math.PI * 2); ctx.fill();
+  ctx.strokeStyle = "#e8940a"; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(W - 62, 64, 10, .15 * Math.PI, .85 * Math.PI); ctx.stroke();
+  // nuvens andando
+  ctx.fillStyle = "rgba(255,255,255,.92)";
+  for (const [bx, cy, sp, sc] of [[70,64,7,1],[210,40,5,.75],[330,116,9,1.15],[120,150,6,.6]]){
+    const cx = ((bx + animT * sp) % (W + 140)) - 70;
     ctx.beginPath();
-    ctx.ellipse(cx, cy, 34, 15, 0, 0, Math.PI * 2);
-    ctx.ellipse(cx + 24, cy + 4, 24, 12, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy, 34 * sc, 15 * sc, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx + 24 * sc, cy + 4 * sc, 24 * sc, 12 * sc, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx - 24 * sc, cy + 5 * sc, 20 * sc, 10 * sc, 0, 0, Math.PI * 2);
     ctx.fill();
   }
-  // ground
+  // passarinhos
+  ctx.strokeStyle = "rgba(70,90,110,.7)"; ctx.lineWidth = 2.2; ctx.lineCap = "round";
+  for (const [bx, by, sp] of [[60,110,13],[150,86,10]]){
+    const px = ((bx + animT * sp) % (W + 80)) - 40;
+    const flap = Math.sin(animT * 9 + bx) * 4;
+    ctx.beginPath();
+    ctx.moveTo(px - 9, by + flap); ctx.quadraticCurveTo(px - 3, by - 4, px, by);
+    ctx.quadraticCurveTo(px + 3, by - 4, px + 9, by + flap); ctx.stroke();
+  }
+  // colinas em camadas
+  ctx.fillStyle = "#b5e39a";
+  ctx.beginPath(); ctx.ellipse(60, H - 58, 230, 92, 0, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(W - 40, H - 52, 240, 104, 0, Math.PI, 0); ctx.fill();
+  ctx.fillStyle = "#93d676";
+  ctx.beginPath(); ctx.ellipse(W / 2 + 130, H - 40, 260, 84, 0, Math.PI, 0); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(40, H - 34, 210, 70, 0, Math.PI, 0); ctx.fill();
+  // arvores nas laterais
+  for (const [tx, ts] of [[34,1],[W - 34,.85]]){
+    ctx.fillStyle = "#8a5a33"; ctx.fillRect(tx - 5 * ts, H - 118 * ts, 10 * ts, 52 * ts);
+    ctx.fillStyle = "#4e9e4e";
+    ctx.beginPath(); ctx.arc(tx, H - 140 * ts, 30 * ts, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#5cb85c";
+    ctx.beginPath(); ctx.arc(tx - 18 * ts, H - 122 * ts, 20 * ts, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(tx + 18 * ts, H - 122 * ts, 20 * ts, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#e74c3c";
+    for (const [ax, ay] of [[-12,-146],[10,-132],[0,-158],[-20,-126],[18,-148]]){
+      ctx.beginPath(); ctx.arc(tx + ax * ts, H + ay * ts, 4 * ts, 0, Math.PI * 2); ctx.fill();
+    }
+  }
+  // chao + caminho de terra
   ctx.fillStyle = "#a8dd8a"; ctx.fillRect(0, H - 42, W, 42);
   ctx.fillStyle = "#8fce6c"; ctx.fillRect(0, H - 42, W, 8);
+  ctx.fillStyle = "#ecd3a3";
+  ctx.beginPath(); ctx.ellipse(W / 2, H - 8, 190, 26, 0, 0, Math.PI * 2); ctx.fill();
+  // florzinhas e grama balancando
+  const sway = Math.sin(animT * 2.4) * 2;
+  for (const [fx, c] of [[36,"#ff8fab"],[86,"#ffd93b"],[140,"#c39bff"],[292,"#ff8fab"],[346,"#ffd93b"],[392,"#ff6b9d"]]){
+    ctx.strokeStyle = "#4e9e4e"; ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(fx, H - 16); ctx.quadraticCurveTo(fx + sway, H - 26, fx + sway * 1.6, H - 32); ctx.stroke();
+    ctx.fillStyle = c;
+    for (let i = 0; i < 5; i++){
+      const a = i / 5 * Math.PI * 2;
+      ctx.beginPath(); ctx.arc(fx + sway * 1.6 + Math.cos(a) * 5, H - 34 + Math.sin(a) * 5, 4.2, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = "#fff3b0";
+    ctx.beginPath(); ctx.arc(fx + sway * 1.6, H - 34, 3.2, 0, Math.PI * 2); ctx.fill();
+  }
+  ctx.strokeStyle = "#6fbf57"; ctx.lineWidth = 2.2;
+  for (let gx = 12; gx < W; gx += 26){
+    ctx.beginPath(); ctx.moveTo(gx, H - 6);
+    ctx.quadraticCurveTo(gx + sway, H - 16, gx + sway * 1.8, H - 20); ctx.stroke();
+  }
+}
+function draw(){
+  drawBackground();
   for (const it of items) drawItem(it);
   drawPotato();
   // floating texts
