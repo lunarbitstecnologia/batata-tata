@@ -1,10 +1,12 @@
-# Batatona Rica em 30 Segundos 🥔
+# Batata Tatá 🥔
 
-Joguinho web estático: mova a batatona, pegue chapéus e moedas de R$ 50 e desvie dos panettones, que tiram R$ 30. Você tem 30 segundos pra ficar rico (ou tentar).
+Joguinho web simples, pra celular e notebook: mova a batata, pegue moedas (+1) e estrelas (+10), desvie das pedras (−5) e gaste as moedinhas na loja de chapéus.
 
 ## Como jogar
 
-Abra o `index.html` no navegador ou acesse a versão publicada no GitHub Pages:
-https://lunarbitstecnologia.github.io/batata-tata/
+Acesse https://lunarbitstecnologia.github.io/batata-tata/ ou abra o `index.html` no navegador.
 
-Funciona no celular e no computador, sem instalar nada.
+- 📱 Celular: arraste o dedo
+- 💻 Notebook: mouse ou setas ← →
+
+As moedinhas, os chapéus e o recorde ficam salvos no navegador.
