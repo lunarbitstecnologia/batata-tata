@@ -1,4 +1,4 @@
-# Batata Tatá 🥔
+# Batata Tata 🥔
 
 Joguinho web simples, pra celular e notebook: mova a batata, pegue moedas (+1) e estrelas (+10), desvie das pedras (−5) e gaste as moedinhas na loja de chapéus.
 
