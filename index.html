@@ -48,14 +48,14 @@
   button:active { transform:translateY(3px); box-shadow:0 1px 0 #c47f10; }
   button.secondary { background:#fffaf0; color:#8a5a2b; border:2px solid #f0cf9a; box-shadow:0 4px 0 #e8c184; font-size:16px; padding:11px 24px;}
   .shop-grid {
-    display:grid; grid-template-columns:repeat(3,1fr); gap:8px; width:100%; padding:2px;
+    display:grid; grid-template-columns:repeat(4,1fr); gap:7px; width:100%; padding:2px;
   }
   .hat {
     background:#fff; border:2px solid #f0cf9a; border-radius:16px; padding:8px 4px;
-    display:flex; flex-direction:column; align-items:center; gap:3px; font-size:13px; font-weight:700;
+    display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px; font-weight:700; text-align:center;
   }
-  .hat .emoji { font-size:30px; line-height:1.1; }
-  .hat button { padding:7px 12px; font-size:13px; box-shadow:0 3px 0 #c47f10; }
+  .hat .emoji { font-size:25px; line-height:1.1; }
+  .hat button { padding:5px 8px; font-size:11px; box-shadow:0 3px 0 #c47f10; }
   .hat button:disabled { background:#d8c9ae; box-shadow:0 3px 0 #b3a07d; cursor:default; }
   .hat.equipped { border-color:#f5a623; background:#fff3d6; }
   .hint { font-size:13px; color:#8a5a2b; font-weight:600; text-align:center; }
@@ -71,6 +71,7 @@
     <span class="pill">🪙 <span id="wallet">0</span></span>
     <span class="pill">⏱️ <span id="time">30</span>s</span>
     <span class="pill">🏆 recorde: <span id="best">0</span></span>
+    <button class="pill" id="soundBtn" style="cursor:pointer;font:inherit;font-weight:800;color:#4a2f16">🔊 som</button>
   </div>
 
   <div class="stage">
@@ -123,11 +124,20 @@ const $ = id => document.getElementById(id);
 
 const HATS = [
   { id:"bone",    name:"Boné",        emoji:"🧢", price:30  },
-  { id:"palha",   name:"Chapéu de palha", emoji:"👒", price:60 },
-  { id:"gorro",   name:"Gorro de Natal",  emoji:"🎅", price:90 },
+  { id:"palha",   name:"Palha",       emoji:"👒", price:60  },
+  { id:"festa",   name:"Festa",       emoji:"🎉", price:80  },
+  { id:"gorro",   name:"Gorro Natal", emoji:"🎅", price:90  },
+  { id:"flores",  name:"Flores",      emoji:"🌸", price:110 },
   { id:"cartola", name:"Cartola",     emoji:"🎩", price:150 },
+  { id:"chef",    name:"Chef",        emoji:"👨‍🍳", price:180 },
   { id:"cowboy",  name:"Cowboy",      emoji:"🤠", price:220 },
+  { id:"pirata",  name:"Pirata",      emoji:"🏴‍☠️", price:260 },
+  { id:"mago",    name:"Mago",        emoji:"🧙", price:340 },
   { id:"coroa",   name:"Coroa",       emoji:"👑", price:400 },
+  { id:"viking",  name:"Viking",      emoji:"🪖", price:480 },
+  { id:"astro",   name:"Astronauta",  emoji:"👨‍🚀", price:580 },
+  { id:"diamante",name:"Diamante",    emoji:"💎", price:700 },
+  { id:"unicornio",name:"Unicórnio",  emoji:"🦄", price:850 },
 ];
 
 // ---- save ----
@@ -155,13 +165,13 @@ function show(id){
 function startGame(){
   items = []; floats = []; roundCoins = 0; timeLeft = ROUND; spawnTimer = 0.3;
   potato.x = potato.targetX = W/2; potato.invuln = 0; potato.shake = 0;
-  mode = "playing"; show(null); refreshHud();
+  mode = "playing"; show(null); refreshHud(); initAudio(); sfx.click();
 }
 function endGame(){
   mode = "over";
   const isRecord = roundCoins > save.best;
   if (isRecord) save.best = roundCoins;
-  persist(); refreshHud();
+  persist(); refreshHud(); sfx.over();
   $("overTitle").textContent = isRecord ? "🏆 Novo recorde!" : "Acabou o tempo!";
   $("overText").innerHTML =
     `Você juntou <b>🪙 ${roundCoins}</b> moedinhas nessa rodada.<br>` +
@@ -187,7 +197,7 @@ function renderShop(){
   if (!save.equipped){ noneBtn.textContent = "Usando ✓"; noneBtn.disabled = true; }
   else {
     noneBtn.textContent = "Usar";
-    noneBtn.onclick = () => { save.equipped = null; persist(); renderShop(); };
+    noneBtn.onclick = () => { save.equipped = null; persist(); renderShop(); sfx.equip(); };
   }
   none.appendChild(noneBtn); grid.appendChild(none);
   for (const hat of HATS){
@@ -198,19 +208,78 @@ function renderShop(){
     div.innerHTML = `<span class="emoji">${hat.emoji}</span><span>${hat.name}</span>`;
     const btn = document.createElement("button");
     if (equipped){ btn.textContent = "Usando ✓"; btn.disabled = true; }
-    else if (owned){ btn.textContent = "Usar"; btn.onclick = () => { save.equipped = hat.id; persist(); renderShop(); }; }
+    else if (owned){ btn.textContent = "Usar"; btn.onclick = () => { save.equipped = hat.id; persist(); renderShop(); sfx.equip(); }; }
     else {
       btn.textContent = `🪙 ${hat.price}`;
       btn.disabled = save.total < hat.price;
       btn.onclick = () => {
         if (save.total < hat.price) return;
-        save.total -= hat.price; save.owned.push(hat.id); save.equipped = hat.id;
+        save.total -= hat.price; save.owned.push(hat.id); save.equipped = hat.id; sfx.buy();
         persist(); renderShop();
       };
     }
     div.appendChild(btn); grid.appendChild(div);
   }
 }
+
+
+// ---- sons & musica (WebAudio, sem arquivos) ----
+let audioCtx = null, masterGain = null, musicTimer = null, musicStep = 0;
+save.muted = !!save.muted;
+function initAudio(){
+  if (audioCtx){ if (audioCtx.state === "suspended") audioCtx.resume(); return; }
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    masterGain = audioCtx.createGain();
+    masterGain.gain.value = save.muted ? 0 : 1;
+    masterGain.connect(audioCtx.destination);
+    startMusic();
+  } catch(e) {}
+  refreshSoundBtn();
+}
+function tone(freq, dur, { type="sine", vol=0.15, delay=0, slide=null } = {}){
+  if (!audioCtx || save.muted) return;
+  const t = audioCtx.currentTime + delay;
+  const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+  osc.type = type; osc.frequency.setValueAtTime(freq, t);
+  if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+  g.gain.setValueAtTime(vol, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  osc.connect(g); g.connect(masterGain);
+  osc.start(t); osc.stop(t + dur + 0.02);
+}
+const sfx = {
+  coin(){ tone(1320, .09, {type:"square", vol:.06}); tone(1760, .14, {type:"square", vol:.05, delay:.05}); },
+  star(){ [880,1175,1568,2093].forEach((f,i)=>tone(f,.16,{type:"triangle",vol:.14,delay:i*.06})); },
+  rock(){ tone(140, .22, {type:"sawtooth", vol:.16, slide:60}); },
+  buy(){ [988,1319,1568].forEach((f,i)=>tone(f,.18,{type:"square",vol:.07,delay:i*.07})); },
+  equip(){ tone(660, .1, {type:"triangle", vol:.14, slide:990}); },
+  click(){ tone(740, .06, {type:"triangle", vol:.1}); },
+  over(){ [784,659,523,659,784,1047].forEach((f,i)=>tone(f,.22,{type:"triangle",vol:.14,delay:i*.13})); },
+};
+// musiquinha: melodia pentatonica alegre + baixo, em loop
+const MELODY = [523,587,659,784, 659,587,523,587, 659,784,880,784, 659,587,523,0,
+                523,587,659,784, 880,784,659,587, 659,587,523,587, 523,0,0,0];
+const BASS = [131,98,110,98];
+function startMusic(){
+  if (musicTimer) return;
+  musicTimer = setInterval(() => {
+    if (!audioCtx || save.muted) return;
+    const note = MELODY[musicStep % MELODY.length];
+    if (note) tone(note, .24, { type:"triangle", vol: mode === "playing" ? .07 : .045 });
+    if (musicStep % 8 === 0) tone(BASS[(musicStep / 8 | 0) % BASS.length], .5, { type:"sine", vol:.09 });
+    musicStep++;
+  }, 215);
+}
+function refreshSoundBtn(){ $("soundBtn").textContent = save.muted ? "🔇 som" : "🔊 som"; }
+$("soundBtn").onclick = () => {
+  save.muted = !save.muted; persist();
+  initAudio();
+  if (masterGain) masterGain.gain.value = save.muted ? 0 : 1;
+  refreshSoundBtn();
+  if (!save.muted) sfx.click();
+};
+addEventListener("pointerdown", initAudio, { once:false });
 
 // ---- input ----
 function pointerX(e){
@@ -261,10 +330,11 @@ function collect(it){
     if (potato.invuln > 0) return;
     const loss = Math.min(5, roundCoins);
     roundCoins -= loss; save.total = Math.max(0, save.total - loss);
-    potato.shake = 0.35; potato.invuln = 0.8; flash = 0.18;
+    potato.shake = 0.35; potato.invuln = 0.8; flash = 0.18; sfx.rock();
     floats.push({ x: potato.x, y: potato.y - 70, text: `−${loss} 🪨`, color:"#c0392b", life:0.9 });
   } else {
     const gain = it.type === "star" ? 10 : 1;
+    if (it.type === "star") sfx.star(); else sfx.coin();
     roundCoins += gain; save.total += gain;
     floats.push({ x: it.x, y: it.y - 14, text: `+${gain}`, color: it.type === "star" ? "#e67e22" : "#b8860b", life:0.8 });
   }
@@ -380,6 +450,80 @@ function drawHat(id, x, y){
     ctx.fillStyle = "#3498db";
     ctx.beginPath(); ctx.arc(-19, -6, 4.5, 0, Math.PI * 2); ctx.fill();
     ctx.beginPath(); ctx.arc(19, -6, 4.5, 0, Math.PI * 2); ctx.fill();
+  } else if (id === "festa"){
+    ctx.fillStyle = "#ff6b9d";
+    ctx.beginPath(); ctx.moveTo(-26, 4); ctx.lineTo(0, -52); ctx.lineTo(26, 4); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "#ffd93b"; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.moveTo(-17, -16); ctx.lineTo(17, -16); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9, -34); ctx.lineTo(9, -34); ctx.stroke();
+    ctx.fillStyle = "#fff"; ctx.beginPath(); ctx.arc(0, -54, 9, 0, Math.PI * 2); ctx.fill();
+  } else if (id === "flores"){
+    ctx.strokeStyle = "#5da85d"; ctx.lineWidth = 6;
+    ctx.beginPath(); ctx.arc(0, 8, 36, Math.PI * 1.08, Math.PI * 1.92); ctx.stroke();
+    for (const [fx, fy, c] of [[-34,-12,"#ff8fab"],[-18,-28,"#ffd93b"],[0,-34,"#ff6b9d"],[18,-28,"#c39bff"],[34,-12,"#ff8fab"]]){
+      ctx.fillStyle = c;
+      for (let i = 0; i < 5; i++){
+        const a = i / 5 * Math.PI * 2;
+        ctx.beginPath(); ctx.arc(fx + Math.cos(a) * 7, fy + Math.sin(a) * 7, 6, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = "#fff3b0"; ctx.beginPath(); ctx.arc(fx, fy, 4.5, 0, Math.PI * 2); ctx.fill();
+    }
+  } else if (id === "chef"){
+    ctx.fillStyle = "#fff"; ctx.strokeStyle = "#d9d9d9"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.arc(-20, -26, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(0, -36, 20, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.arc(20, -26, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillRect(-28, -22, 56, 26); ctx.strokeRect(-28, -22, 56, 26);
+  } else if (id === "pirata"){
+    ctx.fillStyle = "#2d3436";
+    ctx.beginPath(); ctx.moveTo(-46, 6); ctx.quadraticCurveTo(-40, -34, 0, -36);
+    ctx.quadraticCurveTo(40, -34, 46, 6); ctx.quadraticCurveTo(0, -12, -46, 6); ctx.fill();
+    ctx.fillStyle = "#fff";
+    ctx.beginPath(); ctx.arc(0, -20, 10, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#2d3436";
+    ctx.beginPath(); ctx.arc(-4, -22, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(4, -22, 3, 0, Math.PI * 2); ctx.fill();
+    ctx.fillRect(-5, -13, 10, 5);
+  } else if (id === "mago"){
+    ctx.fillStyle = "#5b4bc4";
+    ctx.beginPath(); ctx.ellipse(0, 3, 50, 10, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(-27, 2); ctx.quadraticCurveTo(-20, -42, 14, -58);
+    ctx.quadraticCurveTo(4, -34, 27, 2); ctx.closePath(); ctx.fill();
+    drawStar(-8, -26, 8, .4); drawStar(10, -14, 6, .2);
+    ctx.fillStyle = "#ffd93b"; ctx.beginPath(); ctx.arc(15, -57, 6, 0, Math.PI * 2); ctx.fill();
+  } else if (id === "viking"){
+    ctx.fillStyle = "#8d99ae";
+    ctx.beginPath(); ctx.arc(0, 2, 36, Math.PI, 0); ctx.fill();
+    ctx.fillStyle = "#6c7a89"; ctx.fillRect(-36, -4, 72, 9);
+    ctx.fillStyle = "#f4ead5";
+    ctx.beginPath(); ctx.moveTo(-34, -12); ctx.quadraticCurveTo(-58, -20, -56, -42);
+    ctx.quadraticCurveTo(-42, -30, -30, -26); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(34, -12); ctx.quadraticCurveTo(58, -20, 56, -42);
+    ctx.quadraticCurveTo(42, -30, 30, -26); ctx.closePath(); ctx.fill();
+  } else if (id === "astro"){
+    ctx.fillStyle = "rgba(190,230,255,.45)"; ctx.strokeStyle = "#dfe6ec"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, -6, 47, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "rgba(255,255,255,.75)";
+    ctx.beginPath(); ctx.ellipse(-20, -34, 14, 7, -.6, 0, Math.PI * 2); ctx.fill();
+  } else if (id === "diamante"){
+    ctx.strokeStyle = "#cfd8dc"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(0, 10, 37, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
+    ctx.fillStyle = "#aee9ff"; ctx.strokeStyle = "#5db9e8"; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(-16, -34); ctx.lineTo(16, -34); ctx.lineTo(24, -20);
+    ctx.lineTo(0, 2); ctx.lineTo(-24, -20); ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-24, -20); ctx.lineTo(24, -20); ctx.moveTo(-8, -34); ctx.lineTo(0, 2);
+    ctx.moveTo(8, -34); ctx.lineTo(0, 2); ctx.stroke();
+  } else if (id === "unicornio"){
+    ctx.fillStyle = "#ffb3d9";
+    ctx.beginPath(); ctx.moveTo(-38, -8); ctx.lineTo(-30, -34); ctx.lineTo(-14, -14); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(38, -8); ctx.lineTo(30, -34); ctx.lineTo(14, -14); ctx.closePath(); ctx.fill();
+    const horn = ctx.createLinearGradient(0, -62, 0, -16);
+    horn.addColorStop(0, "#ffd93b"); horn.addColorStop(1, "#ff8fab");
+    ctx.fillStyle = horn;
+    ctx.beginPath(); ctx.moveTo(-11, -16); ctx.lineTo(0, -64); ctx.lineTo(11, -16); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(-7, -34); ctx.lineTo(7, -40); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-4, -48); ctx.lineTo(4, -53); ctx.stroke();
   }
   ctx.restore();
 }
@@ -456,7 +600,7 @@ function loop(ts){
   update(dt); draw();
   requestAnimationFrame(loop);
 }
-refreshHud();
+refreshHud(); refreshSoundBtn();
 requestAnimationFrame(loop);
 </script>
 </body>

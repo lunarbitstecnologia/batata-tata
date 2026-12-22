@@ -12,3 +12,5 @@ Acesse https://lunarbitstecnologia.github.io/batata-tata/ ou abra o `index.html`
 As moedinhas, os chapéus e o recorde ficam salvos no navegador.
 
 Gostou? Pague-me um café ☕ — tem QR Code Pix da Lunar Bits dentro do jogo.
+
+São 15 chapéus na loja (do boné ao unicórnio), com musiquinha e efeitos sonoros — botão 🔊 pra ligar/desligar.
